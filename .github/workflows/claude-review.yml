@@ -33,7 +33,11 @@ jobs:
           fetch-depth: 0
 
       - name: Claude review
-        uses: anthropics/claude-code-action@a92e7c70a4da9793dc164451d829089dc057a464 # v1
+        id: review
+        # v1.0.296. The pin decides the Claude Code version: a92e7c7 shipped 2.1.195, which the API refuses for
+        # claude-opus-5-5 ("version 2.1.280 or newer is required"), so every review failed on its first call.
+        # Bump this pin before (or with) a newer model.
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           # Auth via the org-level OAuth token (subscription-backed, no metered API key).
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -88,3 +92,15 @@ jobs:
             - Post the summary and the final `REVIEW:` verdict line as a top-level PR
               comment using `gh pr comment`.
             Do not end your turn until the review is posted to the PR via these tools.
+
+      # The action reports success even when Claude's run errored (is_error: true) and hides the error, so a failed
+      # review showed only as "no comments". Fail the check instead, so it shows red.
+      - name: Fail when the review errored
+        if: always() && steps.review.outputs.execution_file != ''
+        env:
+          EXECUTION_FILE: ${{ steps.review.outputs.execution_file }}
+        run: |
+          if [ -f "$EXECUTION_FILE" ] && jq -e '[.[] | select(.type == "result")] | last | .is_error == true' "$EXECUTION_FILE" >/dev/null; then
+            echo "::error title=Claude review failed::The review run errored (is_error: true) and posted nothing. Check the 'Claude review' step and the model / action version."
+            exit 1
+          fi
