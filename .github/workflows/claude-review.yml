@@ -11,7 +11,7 @@ on:
         description: Claude model the reviewer runs on.
         required: false
         type: string
-        default: claude-opus-4-8
+        default: claude-opus-5-5
       extra_instructions:
         description: Repo-specific review emphasis appended to the base prompt.
         required: false
